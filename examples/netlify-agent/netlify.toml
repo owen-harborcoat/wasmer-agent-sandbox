@@ -1,0 +1,15 @@
+# `node build.mjs` writes dist/functions/run.mjs and a real dist/node_modules holding @wasmer/sdk
+# and its dependencies. See build.mjs for why Netlify's own bundling doesn't work here.
+[build]
+  command = "pnpm --filter netlify-agent build"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # Python guests need wasm exnref: Node 22.19 or later. Pin the function runtime, don't inherit it.
+  AWS_LAMBDA_JS_RUNTIME = "nodejs24.x"
+
+[functions]
+  directory = "dist/functions"
+  # The SDK reads its worker scripts and .wasm at run time, which import tracing can't see.
+  included_files = ["dist/node_modules/**"]

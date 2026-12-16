@@ -1,0 +1,21 @@
+{
+  "name": "netlify-agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike: a Wasmer SDK sandbox inside a Netlify Function.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "dependencies": {
+    "@wasmer/sdk": "0.19.1"
+  },
+  "devDependencies": {
+    "@owenota1337/wasmer-sandbox-core": "workspace:*",
+    "esbuild": "0.28.2"
+  }
+}

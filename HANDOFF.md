@@ -1,6 +1,6 @@
 # Handoff
 
-State as of 2026-10-13, upstream tracker refreshed 2026-11-07, for the next working session. Read this, then [CLAUDE.md](CLAUDE.md)
+State as of 2026-10-13, upstream tracker and next steps refreshed 2026-12-15, for the next working session. Read this, then [CLAUDE.md](CLAUDE.md)
 (working rules), then [PLAN.md](PLAN.md) (decisions, verified facts, milestones).
 
 Repo: https://github.com/owen-harborcoat/wasmer-agent-sandbox (public, `main`). The local
@@ -56,6 +56,11 @@ Target ~2026-11-07 (see PLAN.md for the four milestones).
 Check these for replies first thing. Match the repo's tone in any reply: short first-person prose, a
 repro and raw output, no templated sections (see the saved memory on public tone).
 
+Rechecked 2026-12-15: nothing has moved since 2026-11-09 except a `wasixv2-port` label on wasmer#7092
+(2026-11-20). npm `latest` is still 0.19.1, so the #542/#556/#547 fixes are still unreleased. #554 is
+open, mergeable, no review or comments. #539, #540, #541, #555, #586 and edgejs#166 are open with no
+new replies.
+
 | Where | What | Status 2026-11-07 |
 |---|---|---|
 | wasmerio/wasmer-sdk#539 | `timeoutMs` fires late while the guest sleeps | open, no reply. Still broken on 0.19.1 (all four CI legs, 3.1–3.4 s for a 500 ms limit) |
@@ -67,7 +72,7 @@ repro and raw output, no templated sections (see the saved memory on public tone
 | wasmerio/wasmer-sdk#555 | **Ours** (2026-10-11): captured top-level stdio still reports a tty, the rest of wasmer#6425 | open. syrusakbary 2026-11-07: a Wasmer/WASIX issue, "big plans" for a proper fix. Nothing for us to do |
 | wasmerio/wasmer-sdk#556 | **Ours** (2026-10-11): `timeoutMs` and `kill()` don't stop a guest that never blocks; it keeps a core and `Wasmer.close()` hangs | **closed 2026-11-07** by #578. **Half fixed on main ddbd6cd**: a lone loop stops (~0.18 cores for the 500 ms grace, `close()` in ms), but a timed-out loop followed within a few ms by a command in another sandbox keeps its core and `close()` hangs, on all three hosts. Cause: scheduler `wasm_workers` keyed by `(pid, tid)`, every sandbox's first guest is `wasm-1.1`. Repro `spikes/2026-11-07-sdk-main-ddbd6cd/stop-then-run.mjs`. **We commented 2026-11-07** with the repro and scheduler logs (issuecomment-6717002985; `upstream-drafts/08`). Native SDKs: #580 + wasmerio/wasmer#7146 (open, Unix only) |
 | wasmerio/wasmer-sdk#586 | **Ours** (2026-11-08): a guest that dies of its own SIGTERM (`kill -TERM $$`, or a child doing it) crashes or hangs the host process | open. Filed with the user's go-ahead after confirming it on main ddbd6cd (16 of 16 CI jobs, 8 of 8 local runs). Cites #558 (host `kill()` of an Edge.js guest, closed as an Edge.js bug) as related. Evidence `spikes/2026-10-06-sdk-0.18-guest-signals/`, `spikes/2026-11-07-sdk-main-ddbd6cd/` |
-| wasmerio/wasmer#7092 | **Ours** (2026-10-11): WASIX pipes have no file type, `fstat()` gives `st_mode 0` | open. Root cause of edgejs#166 |
+| wasmerio/wasmer#7092 | **Ours** (2026-10-11): WASIX pipes have no file type, `fstat()` gives `st_mode 0` | open. Root cause of edgejs#166. Labelled `wasixv2-port` by theduke on 2026-11-20, no comment |
 | wasmerio/edgejs#166 | **Ours** (2026-10-11): stdout/stdin are no-op streams when they're pipes | open. We offered a stopgap PR (`GuessHandleType`: unknown on fds 0–2 → `UV_FILE` under WASI). Wait for a maintainer to say yes before building it |
 | wasmerio/wasmer#6425 | guest stdio reports as a TTY (not ours) | **closed 2026-10-08** by its author after our comment. The remainder is wasmer-sdk#555 |
 | nodejs/node#66366 | Node 24 V8 CHECK/SIGSEGV, fixed upstream in V8 `9b8ca54d5a`, missing from 24.x | open. ThatKJ took it. Another repro 2026-10-23 (ngl68: PGlite under Vitest on Windows, Node 24.18.1, 3 of 30; `--no-wasm-code-gc` → 0 of 30) |
@@ -160,6 +165,32 @@ or other from its log) is easy to rebuild: fetch logs with `gh api repos/<repo>/
 since `gh run view --log` returns nothing until the whole run finishes.
 
 ## Next steps, in order
+
+Updated 2026-12-15 (these come before the older lists below):
+
+1. **Release-day run of the lab against the next SDK.** One command that runs the comparison below
+   (suite stress, kill-close on Node 22 and 24, `busy-loop.mjs`, `stop-then-run.mjs`, `leak.mjs` for both
+   Edge.js packages, guest signals) for a given SDK version or main artifact and writes provenance plus a
+   per-finding table. It should reproduce the README's 0.19.1 numbers. Tests for features that don't
+   exist yet (resource and networking limits) go in as skipped, never as passes.
+2. **Netlify Functions spike**, `examples/netlify-agent`: one function that creates a Python sandbox,
+   runs one command with a deadline well under the 60 s sync limit (core's default is also 60 s), and
+   returns output, timings and provenance. Untested and the point of the spike: whether the SDK starts on
+   Lambda at all (Node 24, worker threads), whether `cache.directory` must move to `/tmp`, cold-start
+   cost, memory, bundle size. Report what fails as it is. Deploying needs the user's go-ahead and their
+   own account. Keep #586/#556 shapes out of it; one sandbox per invocation, no Edge.js guest.
+   **Built and draft-deployed 2026-12-15, not committed** (`examples/netlify-agent/README.md` has the
+   numbers and the packaging problems). It works on Lambda: 12 of 12 requests OK on SDK 0.19.1, Node
+   22.24, 1024 MB. New instance ~9.3 s (61.7 MB download, create ~4.7 s, first command ~4.6 s); warm
+   1.6–2.4 s with create under 50 ms; RSS 519–727 MB. The function got `nodejs22.x` although
+   `netlify.toml` asks for 24: not chased. Site `wasmer-sandbox-spike` on the user's Netlify team, draft
+   deploys only, nothing on the production URL; custom commands are off (no `SPIKE_TOKEN`). Deploy
+   from the repo root with the command in the README: the CLI's monorepo paths are inconsistent.
+   Not tested deployed: timeouts, long runs, RSS over many requests, Node guests. Next: phase B (the
+   AI SDK adapter and a model) only if the user wants it.
+3. **Backend interface in core** (create, run, spawn, fs, kill, close, limits) so the adapters and the
+   suite don't depend on the local SDK directly. No remote implementation: there is no API to target.
+4. **First npm release** (M4): needs the user's go-ahead and the scope decision below.
 
 Updated 2026-11-07, after testing SDK main:
 

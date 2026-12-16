@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wasmer sandbox in a Netlify Function (spike)</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+      pre { background: #f4f4f4; padding: 1rem; overflow: auto; }
+      button { font: inherit; padding: 0.4rem 0.9rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Wasmer sandbox in a Netlify Function</h1>
+    <p>
+      Runs one fixed Python command in a Wasmer SDK sandbox (networking off) and shows the output,
+      timings and provenance. Community spike, not affiliated with Wasmer.
+    </p>
+    <button id="run" type="button">Run</button>
+    <pre id="out">Nothing run yet.</pre>
+    <script>
+      const out = document.getElementById('out');
+      document.getElementById('run').addEventListener('click', async () => {
+        out.textContent = 'Running…';
+        const started = performance.now();
+        try {
+          const response = await fetch('/api/run', { method: 'POST' });
+          const text = await response.text();
+          out.textContent = `HTTP ${response.status}, ${Math.round(performance.now() - started)} ms round trip\n\n${text}`;
+        } catch (error) {
+          out.textContent = String(error);
+        }
+      });
+    </script>
+  </body>
+</html>
